@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e3b43">
+<title>Catatan Kas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+
+<!-- Script inisialisasi tema sebelum render untuk mencegah kedipan (FOUC) -->
+<script>
+  (function() {
+    try {
+      const savedTheme = localStorage.getItem('app-theme');
+      if (savedTheme === 'dark' || savedTheme === 'light') {
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      }
+    } catch (e) {}
+  })();
+</script>
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<!-- Judul & nama bulan -->
+<header class="top">
+  <div class="bar">
+    <h1>Catatan Keuangan</h1>
+    <div class="acts">
+      <button class="x" id="theme-toggle" type="button" aria-label="Ganti mode tampilan" title="Ganti mode tampilan">
+        <span aria-hidden="true" id="theme-icon">🌙</span> <span id="theme-text">Gelap</span>
+      </button>
+      <button class="x" id="rst">Reset semua</button>
+    </div>
+  </div>
+  <nav class="nav" id="nav" aria-label="Pintasan bagian halaman">
+    <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="menu"><span class="bars" aria-hidden="true"></span>Menu</button>
+    <ul class="menu" id="menu">
+      <li><a href="#s-ringkas">Ringkasan</a></li>
+      <li><a href="#s-saldo">Saldo</a></li>
+      <li><a href="#s-catat">Catat</a></li>
+      <li><a href="#s-grafik">Grafik</a></li>
+      <li><a href="#s-riwayat">Riwayat</a></li>
+      <li><a href="#s-hutang">Hutang</a></li>
+      <li><a href="#s-simpan">Simpan</a></li>
+    </ul>
+  </nav>
+  <input class="per" id="per" maxlength="30" aria-label="Keterangan bulan" placeholder="Tulis bulan, mis. Oktober 2026" autocomplete="off">
+</header>
+
+<!-- Ringkasan: maksimal belanja per hari -->
+<section class="hero" id="s-ringkas" aria-live="polite">
+  <p class="lbl">Maksimal belanja per hari</p>
+  <p class="big" id="max">Rp 0</p>
+  <p class="calc" id="calc">Memuat data…</p>
+  <div class="sav" id="sav">
+    <label for="save">Tabungan yang disisihkan</label>
+    <div class="sav-in"><span aria-hidden="true">Rp</span><input class="fld" id="save" inputmode="numeric" placeholder="0" autocomplete="off" aria-describedby="sav-info"></div>
+    <p class="sav-info" id="sav-info"></p>
+  </div>
+  <div class="until">
+    <div class="md" role="group" aria-label="Cara menentukan tanggal akhir">
+      <button type="button" id="m-auto" aria-pressed="true">Otomatis</button>
+      <button type="button" id="m-cus" aria-pressed="false">Atur bulan &amp; tahun</button>
+    </div>
+    <div class="dt" id="dt" data-m="auto">
+      <label>Tanggal<input class="fld" id="day" type="number" min="1" max="31" inputmode="numeric"></label>
+      <label class="cu">Bulan<select class="fld" id="mon"></select></label>
+      <label class="cu">Tahun<input class="fld" id="yr" type="number" min="2000" max="2100" inputmode="numeric"></label>
+    </div>
+    <p class="hint" id="hint" hidden></p>
+  </div>
+</section>
+
+<!-- Total saldo & saldo per jalur -->
+<section class="panel" id="s-saldo">
+  <div class="tot"><span>Total saldo</span><strong id="tot">Rp 0</strong></div>
+  <div class="io"><span>Masuk <b class="in" id="tin">Rp 0</b></span><span>Keluar <b class="out" id="tout">Rp 0</b></span></div>
+  <ul class="ch" id="ch"></ul>
+</section>
+
+<!-- Form catat / ubah transaksi -->
+<section class="panel" id="s-catat">
+  <h2 id="fh">Catat transaksi</h2>
+  <div class="form">
+    <div class="seg">
+      <input type="radio" name="t" id="r-out" value="out" checked><label for="r-out">Keluar</label>
+      <input type="radio" name="t" id="r-in" value="in"><label for="r-in">Masuk</label>
+      <input type="radio" name="t" id="r-tf" value="tf"><label for="r-tf">Pindah</label>
+    </div>
+    <label class="dtl">Tanggal<input class="fld" id="date" type="date"></label>
+    <label><span id="chl">Jalur</span><select class="fld" id="chs"></select></label>
+    <label class="to">Ke<select class="fld" id="cht"></select></label>
+    <label class="wide">Jumlah (Rp)<input class="fld" id="amt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+    <p class="feeinfo" id="tf-fee" role="status" hidden></p>
+    <label class="wide">Keterangan<input class="fld" id="note" maxlength="80" placeholder="Contoh: makan siang" autocomplete="off"></label>
+    <button class="btn wide" id="add" disabled>Simpan</button>
+    <button class="ghost wide" id="cnc" hidden>Batal ubah</button>
+  </div>
+  <p id="msg" role="status"></p>
+</section>
+
+<!-- Grafik harian -->
+<section class="panel" id="s-grafik">
+  <div class="bar"><h2>Grafik harian</h2><span class="lg"><i class="dot" style="background:var(--in)"></i>Masuk <i class="dot" style="background:var(--out)"></i>Keluar</span></div>
+  <div class="cw" id="chart" tabindex="0" role="region" aria-label="Grafik harian, geser untuk melihat tanggal lain"></div>
+  <p class="cm" id="cmx"></p>
+</section>
+
+<!-- Riwayat transaksi -->
+<section class="panel" id="s-riwayat">
+  <h2>Riwayat</h2>
+  <ul id="list"></ul>
+  <button class="ghost more" id="more" type="button" aria-controls="list" aria-expanded="false" hidden></button>
+</section>
+
+<!-- Hutang & piutang -->
+<section class="panel" id="s-hutang">
+  <h2 id="dh">Hutang &amp; piutang</h2>
+  <div class="dsum">
+    <div><span>Sisa hutang saya</span><b class="out" id="d-tout">Rp 0</b></div>
+    <div><span>Sisa piutang saya</span><b class="in" id="d-tin">Rp 0</b></div>
+  </div>
+  <div class="dcols">
+  <div class="dcol-f">
+  <div class="form" id="dform">
+    <div class="seg two">
+      <input type="radio" name="dk" id="d-hutang" value="hutang" checked><label for="d-hutang">Hutang</label>
+      <input type="radio" name="dk" id="d-piutang" value="piutang"><label for="d-piutang">Piutang</label>
+    </div>
+    <label class="wide">Nama orang<input class="fld" id="d-name" maxlength="40" placeholder="Contoh: Budi" autocomplete="off"></label>
+    <label class="wide"><span id="d-chl">Jalur hutang (rencana bayar)</span><select class="fld" id="d-ch"></select></label>
+    <label>Jumlah (Rp)<input class="fld" id="d-amt" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+    <label>Tanggal<input class="fld" id="d-date" type="date"></label>
+    <label class="wide">Jatuh tempo (opsional)<input class="fld" id="d-due" type="date"></label>
+    <label class="wide">Keterangan<input class="fld" id="d-note" maxlength="80" placeholder="Contoh: pinjam untuk servis motor" autocomplete="off"></label>
+    <button class="btn wide" id="d-add">Simpan</button>
+    <button class="ghost wide" id="d-cnc" hidden>Batal ubah</button>
+  </div>
+  <p class="cm" id="d-fx" style="margin:8px 0 0"></p>
+  <p id="d-msg" class="cm" role="status" style="margin:8px 0 0"></p>
+  </div>
+  <div class="dcol-l">
+  <div class="dtab" id="d-tab">
+    <button type="button" data-f="all" aria-pressed="true">Semua</button>
+    <button type="button" data-f="hutang" aria-pressed="false">Hutang</button>
+    <button type="button" data-f="piutang" aria-pressed="false">Piutang</button>
+  </div>
+  <ul id="d-list"></ul>
+  </div>
+  </div>
+</section>
+
+<!-- Simpan progres (cadangan ke file) -->
+<section class="panel" id="s-simpan">
+  <h2>Simpan progres</h2>
+  <p class="cm" id="sv" role="status" style="margin:0 0 12px"></p>
+  <div class="form"><button class="btn" id="exp">Simpan ke Excel</button><button class="ghost" id="imp" style="min-height:46px">Buka file Excel</button></div>
+  <input type="file" id="fi" accept=".xlsx,.json" hidden>
+  <p class="cm">Setiap catatan otomatis tersimpan. Simpan ke Excel untuk laporan, cadangan, atau pindah perangkat; buka kembali file itu untuk memulihkan. File .json lama masih bisa dibuka.</p>
+</section>
+
+<p class="foot" id="foot"></p>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
